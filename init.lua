@@ -680,9 +680,8 @@ require('lazy').setup({
         -- Some languages (like typescript) have entire language plugins that can be useful:
         --    https://github.com/pmizio/typescript-tools.nvim
         --
-        -- But for many setups, the LSP (`ts_ls`) will work just fine
+        -- We're using typescript-tools.nvim instead of ts_ls for better autocomplete
         -- ts_ls = {},
-        --
 
         lua_ls = {
           -- cmd = { ... },
@@ -716,6 +715,7 @@ require('lazy').setup({
       local ensure_installed = vim.tbl_keys(servers or {})
       vim.list_extend(ensure_installed, {
         'stylua', -- Used to format Lua code
+        'prettierd', -- Fast Prettier daemon for formatting JS/TS/JSON/CSS/HTML
       })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
@@ -731,6 +731,32 @@ require('lazy').setup({
             server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
             require('lspconfig')[server_name].setup(server)
           end,
+          -- Skip ts_ls since we're using typescript-tools instead
+          ['ts_ls'] = function() end,
+        },
+      }
+    end,
+  },
+
+  { -- TypeScript tooling - better autocomplete than ts_ls
+    'pmizio/typescript-tools.nvim',
+    dependencies = { 'nvim-lua/plenary.nvim', 'neovim/nvim-lspconfig' },
+    ft = { 'typescript', 'typescriptreact', 'javascript', 'javascriptreact' },
+    config = function()
+      local capabilities = require('blink.cmp').get_lsp_capabilities()
+      require('typescript-tools').setup {
+        capabilities = capabilities,
+        settings = {
+          -- Improve completion behavior for string literals
+          complete_function_calls = true,
+          include_completions_with_insert_text = true,
+          -- Enable all diagnostics
+          tsserver_file_preferences = {
+            includeCompletionsForModuleExports = true,
+            includeCompletionsWithInsertText = true,
+            includeCompletionsForImportStatements = true,
+            includeAutomaticOptionalChainCompletions = true,
+          },
         },
       }
     end,
@@ -772,7 +798,13 @@ require('lazy').setup({
         -- python = { "isort", "black" },
         --
         -- You can use 'stop_after_first' to run the first available formatter from the list
-        -- javascript = { "prettierd", "prettier", stop_after_first = true },
+        javascript = { 'prettierd', 'prettier', stop_after_first = true },
+        javascriptreact = { 'prettierd', 'prettier', stop_after_first = true },
+        typescript = { 'prettierd', 'prettier', stop_after_first = true },
+        typescriptreact = { 'prettierd', 'prettier', stop_after_first = true },
+        json = { 'prettierd', 'prettier', stop_after_first = true },
+        css = { 'prettierd', 'prettier', stop_after_first = true },
+        html = { 'prettierd', 'prettier', stop_after_first = true },
       },
     },
   },
@@ -851,6 +883,19 @@ require('lazy').setup({
         -- By default, you may press `<c-space>` to show the documentation.
         -- Optionally, set `auto_show = true` to show the documentation after a delay.
         documentation = { auto_show = false, auto_show_delay_ms = 500 },
+
+        -- Trigger completions inside strings for string literal types
+        trigger = {
+          show_in_snippet = true,
+          show_on_insert_on_trigger_character = true,
+          -- Show completions in more contexts, including strings
+          show_in_treesitter = { 'string', 'comment' },
+        },
+
+        -- Always show the completion menu when typing
+        menu = {
+          auto_show = true,
+        },
       },
 
       sources = {
@@ -973,7 +1018,7 @@ require('lazy').setup({
   --  Here are some example plugins that I've included in the Kickstart repository.
   --  Uncomment any of the lines below to enable them (you will need to restart nvim).
   --
-  -- require 'kickstart.plugins.debug',
+  require 'kickstart.plugins.debug', -- UI won't auto-open, use F7 to toggle
   -- require 'kickstart.plugins.indent_line',
   -- require 'kickstart.plugins.lint',
   -- require 'kickstart.plugins.autopairs',
